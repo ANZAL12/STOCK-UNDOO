@@ -168,6 +168,26 @@ class TestStockUndoAPI(unittest.TestCase):
         for forbidden in ("Rate", "ClosingRate", "ClosingValue", "OpeningValue", "Amount", "Cost", "Price"):
             self.assertNotIn(forbidden, fast_req)
 
+        godown_req = build_fast_stock_collection_request(company_name="GLOBAL AGENCIES - 2025-26", godown_name="1 Godown")
+        self.assertIn('<SVCURRENTCOMPANY>GLOBAL AGENCIES - 2025-26</SVCURRENTCOMPANY>', godown_req)
+        self.assertIn('$$GodownItemValue:"1 Godown":$Name:$ClosingBalance', godown_req)
+        for forbidden in ("Rate", "ClosingRate", "ClosingValue", "OpeningValue", "Amount", "Cost", "Price"):
+            self.assertNotIn(forbidden, godown_req)
+
+        godown_xml = """<ENVELOPE>
+          <BODY>
+            <DATA>
+              <COLLECTION>
+                <STOCKITEM NAME="4G SIM WIFI EOUTER CCTV">
+                  <GODOWNCLOSINGQTY TYPE="Quantity"> 1 Nos</GODOWNCLOSINGQTY>
+                </STOCKITEM>
+              </COLLECTION>
+            </DATA>
+          </BODY>
+        </ENVELOPE>"""
+        parsed_godown = parse_stock_summary(godown_xml)
+        self.assertEqual(parsed_godown["4G SIM WIFI EOUTER CCTV"], {"closing_qty": 1.0, "unit": "Nos"})
+
         summary_req = build_stock_summary_request()
         self.assertIn("<DSPSHOWRATE>No</DSPSHOWRATE>", summary_req)
         self.assertIn("<DSPSHOWVALUE>No</DSPSHOWVALUE>", summary_req)

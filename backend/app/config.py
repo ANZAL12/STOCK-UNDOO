@@ -1,7 +1,7 @@
 import json
 import os
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -37,15 +37,19 @@ class Settings(BaseSettings):
     SECRET_KEY: str = os.getenv("SECRET_KEY", "stock-undo-internal-secret-key-salt")
     REQUIRE_AUTH: bool = False  # Set to True in production with Cloudflare
 
-    # PC 1 Tally Connectivity (Localhost)
+    # PC 1 Tally Connectivity
     PC1_HOST: str = os.getenv("PC1_HOST", "127.0.0.1")
     PC1_PORT: int = int(os.getenv("PC1_PORT", "9000"))
     PC1_LABEL: str = os.getenv("PC1_LABEL", "Tally PC 1 (Central)")
+    PC1_COMPANY: Optional[str] = os.getenv("PC1_COMPANY") or None
+    PC1_GODOWN: Optional[str] = os.getenv("PC1_GODOWN", "1 Godown") or None
 
     # PC 2 Tally Connectivity (Tailscale Private Mesh)
     PC2_HOST: str = os.getenv("PC2_HOST", "100.101.152.68")
     PC2_PORT: int = int(os.getenv("PC2_PORT", "9000"))
     PC2_LABEL: str = os.getenv("PC2_LABEL", "Tally PC 2 (Branch / Godown)")
+    PC2_COMPANY: Optional[str] = os.getenv("PC2_COMPANY") or None
+    PC2_GODOWN: Optional[str] = os.getenv("PC2_GODOWN", "Main Location") or None
 
     # Timeouts & Cache (Cache TTL >= WS poll interval so HTTP polls hit RAM cache)
     TALLY_TIMEOUT_SECONDS: float = float(os.getenv("TALLY_TIMEOUT_SECONDS", "6.0"))

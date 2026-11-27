@@ -139,10 +139,23 @@ def parse_companies(xml_content: str) -> List[str]:
     return companies
 
 
+def _extract_stockitem_entry(si: ET.Element) -> Optional[Tuple[str, Dict[str, Any]]]:
+    """Extracts (item_name, {closing_qty, unit}) from a <STOCKITEM> node."""
+    name = si.attrib.get("NAME") or clean_node_text(si.find("NAME"))
+    if not name:
+        return None
+    cl = si.find("GODOWNCLOSINGQTY")
+    if cl is None:
+        cl = si.find("CLOSINGBALANCE")
+    qty_text = clean_node_text(cl) if cl is not None else "0 Nos"
+    qty, unit = parse_quantity_and_unit(qty_text)
+    return name.strip(), {"closing_qty": qty, "unit": unit}
+
+
 def parse_stock_summary(xml_content: str) -> Dict[str, Dict[str, Any]]:
     """
     Strictly extracts model name, numeric closing quantity, and unit ONLY
-    from Tally XML stock responses (fast TDL Collection OR Stock Summary Report).
+    from Tally XML stock responses (fast TDL Collection OR Stock/Godown Summary Report).
     Never reads or stores rates, prices, amounts, closing values, or raw XML text.
     Returns:
       {
@@ -167,20 +180,13 @@ def parse_stock_summary(xml_content: str) -> Dict[str, Dict[str, Any]]:
                 tag = si.tag.upper().split("}")[-1]
                 if tag not in ("STOCKITEM", "ITEM"):
                     continue
-                name = si.attrib.get("NAME") or clean_node_text(si.find("NAME"))
-                if not name:
-                    continue
-                cl = si.find("CLOSINGBALANCE")
-                qty_text = clean_node_text(cl) if cl is not None else "0 Nos"
-                qty, unit = parse_quantity_and_unit(qty_text)
-                items[name.strip()] = {
-                    "closing_qty": qty,
-                    "unit": unit,
-                }
+                entry = _extract_stockitem_entry(si)
+                if entry is not None:
+                    items[entry[0]] = entry[1]
             if items:
                 return items
 
-        # Fast path 2: Stock Summary Report (<DSPACCNAME> + <DSPSTKINFO>, ignores DSPCLRATE/DSPCLAMTA)
+        # Fast path 2: Stock/Godown Summary Report (<DSPACCNAME> + <DSPSTKINFO>, ignores DSPCLRATE/DSPCLAMTA)
         current_item_name: Optional[str] = None
         for elem in root:
             tag = elem.tag.upper().split("}")[-1]
@@ -203,16 +209,9 @@ def parse_stock_summary(xml_content: str) -> Dict[str, Dict[str, Any]]:
             for si in root.iter():
                 tag = si.tag.upper().split("}")[-1]
                 if tag in ("STOCKITEM", "ITEM"):
-                    name = si.attrib.get("NAME") or clean_node_text(si.find("NAME"))
-                    if not name:
-                        continue
-                    cl = si.find("CLOSINGBALANCE")
-                    qty_text = clean_node_text(cl) if cl is not None else "0 Nos"
-                    qty, unit = parse_quantity_and_unit(qty_text)
-                    items[name.strip()] = {
-                        "closing_qty": qty,
-                        "unit": unit,
-                    }
+                    entry = _extract_stockitem_entry(si)
+                    if entry is not None:
+                        items[entry[0]] = entry[1]
 
     except Exception as e:
         logger.warning(f"Error parsing Tally stock summary: {e}")

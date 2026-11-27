@@ -141,20 +141,25 @@ class TallyClient:
         host: str,
         port: int,
         company_name: Optional[str] = None,
+        godown_name: Optional[str] = None,
         timeout: float = 4.0
     ) -> Tuple[bool, Dict[str, Dict[str, Any]], float, Optional[str]]:
         """
         High-speed stock retrieval using minimal TDL StockItem Collection query.
-        Falls back to non-financial Stock Summary report only if TDL collection is unsupported.
+        Supports optional company and godown scoping (e.g. '1 Godown').
+        Falls back to non-financial Stock/Godown Summary report only if TDL collection is unsupported.
         Returns: (success, {item_name: {closing_qty, unit}}, latency_ms, error)
         """
         if not host or not host.strip():
             return False, {}, 0.0, "Host disabled"
 
+        clean_company = company_name.strip() if company_name and company_name.strip() else None
+        clean_godown = godown_name.strip() if godown_name and godown_name.strip() else None
+
         payload: str | bytes = (
             _FAST_STOCK_BYTES
-            if company_name is None
-            else build_fast_stock_collection_request(company_name)
+            if (clean_company is None and clean_godown is None)
+            else build_fast_stock_collection_request(clean_company, godown_name=clean_godown)
         )
         ok, resp_text, latency_ms, err = await cls.post_xml(host, port, payload, timeout=timeout)
         if not ok:
@@ -167,8 +172,8 @@ class TallyClient:
             and "<STOCKITEM" not in resp_text
             and "<DSPACCNAME" not in resp_text
         ):
-            # Fallback to rate-disabled Stock Summary report on older Tally versions if needed
-            fallback_req = build_stock_summary_request(company_name)
+            # Fallback to rate-disabled Stock/Godown Summary report on older Tally versions if needed
+            fallback_req = build_stock_summary_request(clean_company, godown_name=clean_godown)
             ok, resp_text, fb_latency, err = await cls.post_xml(host, port, fallback_req, timeout=timeout)
             latency_ms = max(latency_ms, fb_latency)
             if not ok:
@@ -183,11 +188,16 @@ class TallyClient:
         host: str,
         port: int,
         company_name: Optional[str] = None,
+        godown_name: Optional[str] = None,
         timeout: float = 4.0
     ) -> Tuple[bool, Dict[str, Dict[str, Any]], Optional[str]]:
         """Backward-compatible wrapper returning (success, items_dict, error)."""
         ok, items, _, err = await cls.get_stock_quantities_with_meta(
-            host, port, company_name=company_name, timeout=timeout
+            host,
+            port,
+            company_name=company_name,
+            godown_name=godown_name,
+            timeout=timeout,
         )
         return ok, items, err
 

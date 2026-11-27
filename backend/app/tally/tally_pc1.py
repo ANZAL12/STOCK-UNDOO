@@ -21,24 +21,28 @@ class TallyPC1Adapter:
     @classmethod
     async def fetch_stock_with_status(
         cls,
-        company_name: Optional[str] = None
+        company_name: Optional[str] = None,
+        godown_name: Optional[str] = None,
     ) -> Tuple[bool, Dict[str, Dict[str, Any]], float, Optional[str]]:
         return await TallyClient.get_stock_quantities_with_meta(
             settings.PC1_HOST,
             settings.PC1_PORT,
-            company_name=company_name,
+            company_name=company_name if company_name is not None else settings.PC1_COMPANY,
+            godown_name=godown_name if godown_name is not None else settings.PC1_GODOWN,
             timeout=settings.TALLY_TIMEOUT_SECONDS
         )
 
     @classmethod
     async def fetch_stock_summary(
         cls,
-        company_name: Optional[str] = None
+        company_name: Optional[str] = None,
+        godown_name: Optional[str] = None,
     ) -> Tuple[bool, Dict[str, Dict[str, Any]], Optional[str]]:
         return await TallyClient.get_stock_quantities(
             settings.PC1_HOST,
             settings.PC1_PORT,
-            company_name=company_name,
+            company_name=company_name if company_name is not None else settings.PC1_COMPANY,
+            godown_name=godown_name if godown_name is not None else settings.PC1_GODOWN,
             timeout=settings.TALLY_TIMEOUT_SECONDS
         )
 
