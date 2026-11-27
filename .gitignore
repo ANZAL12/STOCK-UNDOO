@@ -2,10 +2,9 @@
 # STOCK UNDO! - Git Ignore Rules
 # ==============================================================================
 
-# Environment Variables & Secrets (keep .env.example templates tracked)
+# Environment Variables & Secrets
 .env
 .env.*
-!.env.example
 
 # Tunnel Secrets & Credentials (keep example & docs tracked)
 tunnel/config.yml
