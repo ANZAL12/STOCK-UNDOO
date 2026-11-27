@@ -24,12 +24,19 @@ class TallyPC1Adapter:
         company_name: Optional[str] = None,
         godown_name: Optional[str] = None,
     ) -> Tuple[bool, Dict[str, Dict[str, Any]], float, Optional[str]]:
-        return await TallyClient.get_stock_quantities_with_meta(
+        if company_name is not None or godown_name is not None:
+            return await TallyClient.get_stock_quantities_with_meta(
+                settings.PC1_HOST,
+                settings.PC1_PORT,
+                company_name=company_name,
+                godown_name=godown_name,
+                timeout=settings.TALLY_TIMEOUT_SECONDS,
+            )
+        return await TallyClient.get_multi_source_stock_with_meta(
             settings.PC1_HOST,
             settings.PC1_PORT,
-            company_name=company_name if company_name is not None else settings.PC1_COMPANY,
-            godown_name=godown_name if godown_name is not None else settings.PC1_GODOWN,
-            timeout=settings.TALLY_TIMEOUT_SECONDS
+            sources=settings.get_pc_sources("pc1"),
+            timeout=settings.TALLY_TIMEOUT_SECONDS,
         )
 
     @classmethod
@@ -38,11 +45,9 @@ class TallyPC1Adapter:
         company_name: Optional[str] = None,
         godown_name: Optional[str] = None,
     ) -> Tuple[bool, Dict[str, Dict[str, Any]], Optional[str]]:
-        return await TallyClient.get_stock_quantities(
-            settings.PC1_HOST,
-            settings.PC1_PORT,
-            company_name=company_name if company_name is not None else settings.PC1_COMPANY,
-            godown_name=godown_name if godown_name is not None else settings.PC1_GODOWN,
-            timeout=settings.TALLY_TIMEOUT_SECONDS
+        ok, items, _, err = await cls.fetch_stock_with_status(
+            company_name=company_name,
+            godown_name=godown_name,
         )
+        return ok, items, err
 

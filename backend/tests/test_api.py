@@ -188,6 +188,20 @@ class TestStockUndoAPI(unittest.TestCase):
         parsed_godown = parse_stock_summary(godown_xml)
         self.assertEqual(parsed_godown["4G SIM WIFI EOUTER CCTV"], {"closing_qty": 1.0, "unit": "Nos"})
 
+        from app.config import Settings
+        s = Settings(
+            PC1_COMPANY="GLOBAL AGENCIES - 2025-26",
+            PC1_GODOWN="1 Godown",
+            PC1_EXTRA_SOURCES='[{"company": "ZOOM ENTERPRISES 2025-26", "godown": "Main Location"}]',
+        )
+        self.assertEqual(
+            s.get_pc_sources("pc1"),
+            [
+                ("GLOBAL AGENCIES - 2025-26", "1 Godown"),
+                ("ZOOM ENTERPRISES 2025-26", "Main Location"),
+            ],
+        )
+
         summary_req = build_stock_summary_request()
         self.assertIn("<DSPSHOWRATE>No</DSPSHOWRATE>", summary_req)
         self.assertIn("<DSPSHOWVALUE>No</DSPSHOWVALUE>", summary_req)

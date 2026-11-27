@@ -183,6 +183,68 @@ class TallyClient:
         return True, items, latency_ms, None
 
     @classmethod
+    async def get_multi_source_stock_with_meta(
+        cls,
+        host: str,
+        port: int,
+        sources: List[Tuple[Optional[str], Optional[str]]],
+        timeout: float = 4.0,
+    ) -> Tuple[bool, Dict[str, Dict[str, Any]], float, Optional[str]]:
+        """
+        Queries one or more (company, godown) pairs on the same Tally host concurrently
+        and merges their stock quantities by item name.
+        """
+        if not sources:
+            return await cls.get_stock_quantities_with_meta(host, port, timeout=timeout)
+        if len(sources) == 1:
+            comp, godown = sources[0]
+            return await cls.get_stock_quantities_with_meta(
+                host, port, company_name=comp, godown_name=godown, timeout=timeout
+            )
+
+        results = await asyncio.gather(
+            *(
+                cls.get_stock_quantities_with_meta(
+                    host, port, company_name=comp, godown_name=godown, timeout=timeout
+                )
+                for comp, godown in sources
+            )
+        )
+
+        merged: Dict[str, Dict[str, Any]] = {}
+        norm_to_key: Dict[str, str] = {}
+        any_ok = False
+        max_latency = 0.0
+        errors: List[str] = []
+
+        for (comp, godown), (ok, items_dict, latency_ms, err) in zip(sources, results):
+            max_latency = max(max_latency, latency_ms)
+            if not ok:
+                if err:
+                    errors.append(f"{comp or 'default'}/{godown or 'all'}: {err}")
+                continue
+            any_ok = True
+            for item_name, details in items_dict.items():
+                norm = " ".join(item_name.strip().lower().split())
+                existing_key = norm_to_key.get(norm)
+                if existing_key is None:
+                    norm_to_key[norm] = item_name
+                    merged[item_name] = {
+                        "closing_qty": details["closing_qty"],
+                        "unit": details["unit"],
+                    }
+                else:
+                    merged[existing_key]["closing_qty"] += details["closing_qty"]
+                    if merged[existing_key]["unit"] in ("", "-", "Nos") and details["unit"] not in ("", "-"):
+                        merged[existing_key]["unit"] = details["unit"]
+
+        if not any_ok:
+            return False, {}, max_latency, "; ".join(errors) if errors else "Tally query failed"
+        if errors:
+            logger.warning(f"Partial Tally fetch failure on {host}:{port}: {'; '.join(errors)}")
+        return True, merged, max_latency, None
+
+    @classmethod
     async def get_stock_quantities(
         cls,
         host: str,

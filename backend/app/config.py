@@ -1,7 +1,7 @@
 import json
 import os
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     PC1_LABEL: str = os.getenv("PC1_LABEL", "Tally PC 1 (Central)")
     PC1_COMPANY: Optional[str] = os.getenv("PC1_COMPANY") or None
     PC1_GODOWN: Optional[str] = os.getenv("PC1_GODOWN", "1 Godown") or None
+    PC1_EXTRA_SOURCES: str = os.getenv("PC1_EXTRA_SOURCES", "")
 
     # PC 2 Tally Connectivity (Tailscale Private Mesh)
     PC2_HOST: str = os.getenv("PC2_HOST", "100.101.152.68")
@@ -50,6 +51,7 @@ class Settings(BaseSettings):
     PC2_LABEL: str = os.getenv("PC2_LABEL", "Tally PC 2 (Branch / Godown)")
     PC2_COMPANY: Optional[str] = os.getenv("PC2_COMPANY") or None
     PC2_GODOWN: Optional[str] = os.getenv("PC2_GODOWN", "Main Location") or None
+    PC2_EXTRA_SOURCES: str = os.getenv("PC2_EXTRA_SOURCES", "")
 
     # Timeouts & Cache (Cache TTL >= WS poll interval so HTTP polls hit RAM cache)
     TALLY_TIMEOUT_SECONDS: float = float(os.getenv("TALLY_TIMEOUT_SECONDS", "6.0"))
@@ -77,6 +79,38 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore"
     )
+
+    def get_pc_sources(self, pc: str) -> List[Tuple[Optional[str], Optional[str]]]:
+        """Returns configured (company, godown) pairs for 'pc1' or 'pc2'."""
+        if pc == "pc1":
+            primary_company, primary_godown = self.PC1_COMPANY, self.PC1_GODOWN
+            extra_raw = self.PC1_EXTRA_SOURCES
+        else:
+            primary_company, primary_godown = self.PC2_COMPANY, self.PC2_GODOWN
+            extra_raw = self.PC2_EXTRA_SOURCES
+
+        sources: List[Tuple[Optional[str], Optional[str]]] = [
+            (
+                primary_company.strip() if primary_company and primary_company.strip() else None,
+                primary_godown.strip() if primary_godown and primary_godown.strip() else None,
+            )
+        ]
+
+        if extra_raw and extra_raw.strip():
+            try:
+                parsed = json.loads(extra_raw)
+                if isinstance(parsed, list):
+                    for entry in parsed:
+                        if isinstance(entry, dict):
+                            comp = entry.get("company")
+                            godown = entry.get("godown")
+                            c_val = str(comp).strip() if comp and str(comp).strip() else None
+                            g_val = str(godown).strip() if godown and str(godown).strip() else None
+                            if c_val or g_val:
+                                sources.append((c_val, g_val))
+            except Exception:
+                pass
+        return sources
 
     def get_whitelist(self) -> List[str]:
         """Loads whitelist from JSON file if present, else uses default list."""
